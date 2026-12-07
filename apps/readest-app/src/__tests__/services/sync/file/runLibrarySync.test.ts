@@ -425,9 +425,9 @@ describe('getReadyFileSyncBackends', () => {
     expect(getReadyFileSyncBackends(settings)).toEqual(['webdav', 'gdrive']);
   });
 
-  test('excludes everything when the plan gate pauses third-party sync', () => {
-    setCachedUserPlan('free');
-    expect(getReadyFileSyncBackends(settings)).toEqual([]);
+  test('keeps configured file backends available without a Readest account', () => {
+    setCachedUserPlan(undefined);
+    expect(getReadyFileSyncBackends(settings)).toEqual(['webdav', 'gdrive']);
   });
 
   test('rules icloud out off Apple platforms (canBackendRun false)', () => {

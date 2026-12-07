@@ -43,7 +43,7 @@ const formatConnectError = (_: TranslationFunc, e: unknown): string => {
  *   Connect probes the bucket with one signed listing — wrong keys surface as
  *   an auth failure, a wrong bucket as not-found — then turns S3 on. Every
  *   other provider is left exactly as it was (#5062). Forget removes the
- *   saved bucket here and in Readest Cloud (#7799).
+ *   saved connection from this device.
  */
 const S3Form: React.FC = () => {
   const _ = useTranslation();
@@ -127,7 +127,7 @@ const S3Form: React.FC = () => {
   const handleForget = async () => {
     const confirmed = await appService?.ask(
       _(
-        'Forget this S3 bucket? Its endpoint and keys are removed from this device, from Readest Cloud and from your other devices that are not connected to it. Files in the bucket are not touched.',
+        'Forget this S3 bucket? Its endpoint and keys are removed from this device. Files in the bucket are not touched.',
       ),
     );
     if (!confirmed) return;

@@ -87,15 +87,15 @@ for (const [stage, fullRefresh] of [false, true].entries()) {
       expect(h.pull).toHaveBeenCalledWith(fullRefresh, true);
     });
 
-    it('prompts for sign-in when the only file backend is paused by the plan gate', async () => {
+    it('does not require an account for a manually configured file backend', async () => {
       setCachedUserPlan('free');
       const settings = useSettingsStore.getState().settings;
       useSettingsStore.setState({
         settings: { ...settings, webdav: { ...settings.webdav, enabled: true } },
       });
       await refresh();
-      expect(h.login).toHaveBeenCalledWith(h.router);
-      expect(h.pull).not.toHaveBeenCalled();
+      expect(h.login).not.toHaveBeenCalled();
+      expect(h.pull).toHaveBeenCalledWith(fullRefresh, true);
     });
 
     it('refreshes OPDS even when a configured file backend is paused', async () => {
@@ -124,15 +124,13 @@ for (const [stage, fullRefresh] of [false, true].entries()) {
       expect(h.abs).toHaveBeenCalledOnce();
     });
 
-    it('prompts for sign-in when no external sources are configured', async () => {
+    it('does not navigate to an account page when no external sources are configured', async () => {
       await refresh();
-      expect(h.login).toHaveBeenCalledWith(h.router);
-      expect(h.pull).not.toHaveBeenCalled();
-      expect(h.opds).not.toHaveBeenCalled();
-      expect(h.abs).not.toHaveBeenCalled();
+      expect(h.login).not.toHaveBeenCalled();
+      expect(h.pull).toHaveBeenCalledWith(fullRefresh, true);
     });
 
-    it('ignores disabled and deleted sources when deciding whether to prompt', async () => {
+    it('does not ask for an account with disabled or deleted sources', async () => {
       useSettingsStore.getState().settings.opdsCatalogs = [
         { id: 'off', name: 'Off', url: 'https://books.example', disabled: true },
         { id: 'gone', name: 'Gone', url: 'https://books.example', deletedAt: 1 },
@@ -142,7 +140,7 @@ for (const [stage, fullRefresh] of [false, true].entries()) {
         { id: 'gone', name: 'Gone', url: 'https://audio.example', deletedAt: 1 },
       ];
       await refresh();
-      expect(h.login).toHaveBeenCalledOnce();
+      expect(h.login).not.toHaveBeenCalled();
     });
 
     it('keeps signed-in cloud refresh and waits for source checks to finish', async () => {

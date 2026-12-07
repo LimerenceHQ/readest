@@ -3,8 +3,21 @@ import { describe, test, expect, beforeEach, afterEach, vi, type Mock } from 'vi
 import { useTransferStore, TransferItem } from '@/store/transferStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { SystemSettings } from '@/types/settings';
-import { setCachedUserPlan } from '@/services/sync/cloudSyncProvider';
+import { isReadestCloudStorageActive } from '@/services/sync/cloudSyncProvider';
 import { runFileBookDownload } from '@/services/sync/file/runLibrarySync';
+
+// An isolated, in-memory provider for the queue's legacy upload mechanics.
+// The fork uses the real provider check for account-free fallback coverage below.
+vi.mock('@/services/sync/cloudSyncProvider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/sync/cloudSyncProvider')>();
+  const legacyProvider = (settings: SystemSettings | null | undefined) =>
+    settings?.readestCloud?.enabled ?? !actual.hasAnyThirdPartyEnabled(settings);
+  return {
+    ...actual,
+    isReadestCloudEnabled: vi.fn(legacyProvider),
+    isReadestCloudStorageActive: vi.fn(legacyProvider),
+  };
+});
 
 vi.mock('@/services/sync/file/runLibrarySync', () => ({
   runFileBookDownload: vi.fn(async () => true),
@@ -131,7 +144,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  setCachedUserPlan('free');
   vi.restoreAllMocks();
 });
 
@@ -729,7 +741,6 @@ describe('TransferManager', () => {
       });
 
       test('flags the file backend when it does not hold a book and there is no cloud copy', async () => {
-        setCachedUserPlan('plus');
         useSettingsStore.setState({
           settings: {
             version: 1,
@@ -819,7 +830,6 @@ describe('TransferManager', () => {
       const book = makeBook({ uploadedAt: 1000 });
       const appService = makeAppService();
       const updateBook = vi.fn();
-      setCachedUserPlan('plus');
       useSettingsStore.setState({
         settings: {
           ...useSettingsStore.getState().settings,
@@ -852,11 +862,13 @@ describe('TransferManager', () => {
     test.each([
       true,
       false,
-    ])('falls back to Readest Cloud only when enabled (%s) after a file-provider miss', async (readestEnabled) => {
+    ])('does not fall back to Readest Cloud with saved enabled=%s after a file-provider miss', async (readestEnabled) => {
       const book = makeBook({ uploadedAt: 1000 });
       const appService = makeAppService();
       const updateBook = vi.fn();
-      setCachedUserPlan('plus');
+      const actual = await vi.importActual<typeof import('@/services/sync/cloudSyncProvider')>(
+        '@/services/sync/cloudSyncProvider',
+      );
       useSettingsStore.setState({
         settings: {
           version: 1,
@@ -865,27 +877,26 @@ describe('TransferManager', () => {
         } as SystemSettings,
       });
       vi.mocked(runFileBookDownload).mockResolvedValue(false);
-      await transferManager.initialize(
-        appService as never,
-        () => [book],
-        updateBook,
-        translationFn,
-      );
+      await vi
+        .mocked(isReadestCloudStorageActive)
+        .withImplementation(actual.isReadestCloudStorageActive, async () => {
+          await transferManager.initialize(
+            appService as never,
+            () => [book],
+            updateBook,
+            translationFn,
+          );
+          const id = transferManager.queueDownload(book)!;
+          await vi.advanceTimersByTimeAsync(500);
 
-      const id = transferManager.queueDownload(book)!;
-      await vi.advanceTimersByTimeAsync(500);
-
-      expect(runFileBookDownload).toHaveBeenCalled();
-      expect(appService['downloadBook']).toHaveBeenCalledTimes(readestEnabled ? 1 : 0);
-      expect(updateBook).toHaveBeenCalledTimes(readestEnabled ? 1 : 0);
-      expect(!!book.downloadedAt).toBe(readestEnabled);
-      const transfer = useTransferStore.getState().transfers[id]!;
-      if (readestEnabled) {
-        expect(transfer.status).toBe('completed');
-      } else {
-        expect(transfer.status).not.toBe('completed');
-        expect(transfer.retryCount).toBeGreaterThan(0);
-      }
+          expect(runFileBookDownload).toHaveBeenCalled();
+          expect(appService['downloadBook']).not.toHaveBeenCalled();
+          expect(updateBook).not.toHaveBeenCalled();
+          expect(book.downloadedAt).toBeUndefined();
+          const transfer = useTransferStore.getState().transfers[id]!;
+          expect(transfer.status).not.toBe('completed');
+          expect(transfer.retryCount).toBeGreaterThan(0);
+        });
     });
 
     test('provider-owned file activity persists without occupying queue slots or being retried', async () => {

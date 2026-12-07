@@ -83,9 +83,7 @@ import ModalPortal from '@/components/ModalPortal';
 import BookshelfItem from './BookshelfItem';
 import { BookshelfDragDrop, BookshelfDragItem, type BookshelfDrop } from './BookshelfDragDrop';
 import SelectModeActions from './SelectModeActions';
-import ShareBookDialog from './ShareBookDialog';
 import { createCollectionPack, READEST_PACK_MIME } from '@/services/pack/packService';
-import { useAuth } from '@/context/AuthContext';
 import GroupingModal from './GroupingModal';
 import TaggingModal from './TaggingModal';
 import SetStatusAlert from './SetStatusAlert';
@@ -617,11 +615,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     // off to Mail / Messages / WeChat / AirDrop / etc. Backed by
     // tauri-plugin-sharekit via appService.saveFile({ share: true }).
     //
-    // This is intentionally distinct from the per-item "Share Book"
-    // context menu, which uploads the book to the readest backend and
-    // generates a public link. "Send" is offline file egress; "Share
-    // Book" is remote collaboration. They share zero infra.
-    //
     // Linux has no system share sheet, and Windows is intentionally
     // disabled (issue #4343 — WebView2's native share UI blocks the main
     // thread waiting on cancel/complete callbacks that may never fire).
@@ -861,31 +854,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
       eventDispatcher.off('delete-books', handleDeleteBooksIntent);
     };
   }, []);
-
-  const { user } = useAuth();
-  const [shareDialogBook, setShareDialogBook] = useState<Book | null>(null);
-
-  useEffect(() => {
-    const handleShareIntent = (event: CustomEvent) => {
-      const book = (event.detail as { book?: Book } | undefined)?.book;
-      if (!book) return;
-      if (!user) {
-        // Logged-out users can't share their own files; route through the
-        // login flow instead. The /auth route preserves a return path.
-        eventDispatcher.dispatch('toast', {
-          type: 'info',
-          message: _('Sign in to share books'),
-          timeout: 2500,
-        });
-        return;
-      }
-      setShareDialogBook(book);
-    };
-    eventDispatcher.on('show-share-dialog', handleShareIntent);
-    return () => {
-      eventDispatcher.off('show-share-dialog', handleShareIntent);
-    };
-  }, [user, _]);
 
   // OverlayScrollbars + Virtuoso integration: Virtuoso manages its own
   // scroller; OverlayScrollbars wraps it for overlay scrollbar rendering.
@@ -1433,11 +1401,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           onUpdateStatus={updateBooksStatus}
         />
       )}
-      <ShareBookDialog
-        isOpen={!!shareDialogBook}
-        book={shareDialogBook}
-        onClose={() => setShareDialogBook(null)}
-      />
     </div>
   );
 };

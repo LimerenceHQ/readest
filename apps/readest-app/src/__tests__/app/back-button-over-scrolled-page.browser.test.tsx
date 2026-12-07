@@ -146,7 +146,6 @@ vi.mock('@/services/hardcover/hardcoverOAuth', () => ({
   pollDeviceToken: () => new Promise(() => {}),
 }));
 
-import AuthPage from '@/app/auth/page';
 import HardcoverConnectPage from '@/app/hardcover/connect/page';
 
 /** Scrolls the page body to its end and names what a tap on Back would hit. */
@@ -173,12 +172,6 @@ afterEach(() => {
 });
 
 describe('Back over a scrolled page body', () => {
-  test('sign-in at the Kindle size (536x724): Back takes the tap', async () => {
-    await page.viewport(536, 724);
-    const { container } = render(<AuthPage />);
-    expect(await tapBackAfterScrolling(container)).toBe('Go Back');
-  });
-
   test('Hardcover connect on a phone held sideways (360x420): Back takes the tap', async () => {
     await page.viewport(360, 420);
     const { container, findByText } = render(<HardcoverConnectPage />);

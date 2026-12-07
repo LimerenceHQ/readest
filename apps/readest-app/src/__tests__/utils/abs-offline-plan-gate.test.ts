@@ -20,16 +20,8 @@ describe('isAbsOfflineInPlan', () => {
   });
 });
 
-describe('isAbsOfflineAllowed (premium paywall)', () => {
-  test('offline Audiobookshelf downloads require a paid plan', () => {
-    expect(ABS_OFFLINE_REQUIRES_PREMIUM).toBe(true);
-    expect(isAbsOfflineAllowed('free', false)).toBe(false);
-    expect(isAbsOfflineAllowed('plus', false)).toBe(true);
-    expect(isAbsOfflineAllowed('pro', false)).toBe(true);
-    expect(isAbsOfflineAllowed('purchase', false)).toBe(false);
-  });
-
-  test('entitles a free user who bought Full Customization', () => {
-    expect(isAbsOfflineAllowed('free', true)).toBe(true);
-  });
+test("offline Audiobookshelf downloads works without a paid plan", () => {
+  expect(ABS_OFFLINE_REQUIRES_PREMIUM).toBe(false);
+  expect(isAbsOfflineAllowed('free', false)).toBe(true);
+  expect(isAbsOfflineAllowed('purchase', false)).toBe(true);
 });

@@ -194,10 +194,17 @@ describe('useOPDSSubscriptions', () => {
     expect(useLibraryStore.getState().visibleLibrary.map((b) => b.hash)).toEqual(['new-hash']);
   });
 
-  test('queues a cloud upload for a new book when Books sync is on', async () => {
+  test('imports a new book without a cloud upload even with legacy cloud sync enabled', async () => {
     vi.useFakeTimers();
     try {
       currentUser = { id: 'user-1' };
+      useSettingsStore.setState({
+        settings: {
+          opdsCatalogs: [catalog],
+          readestCloud: { enabled: true },
+          syncCategories: { book: true },
+        } as unknown as SystemSettings,
+      });
       useLibraryStore.getState().setLibrary([]);
       const book = makeBook('sub-book');
       mockedSync.mockResolvedValue({ newBooks: [], totalNewBooks: 0, errors: [] });
@@ -212,7 +219,8 @@ describe('useOPDSSubscriptions', () => {
         vi.advanceTimersByTime(3000);
       });
 
-      expect(mockedQueueUpload).toHaveBeenCalledWith(book);
+      expect(useLibraryStore.getState().visibleLibrary).toContainEqual(book);
+      expect(mockedQueueUpload).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }

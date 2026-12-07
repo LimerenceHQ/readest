@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { useAuth } from '@/context/AuthContext';
 import { useEnv } from '@/context/EnvContext';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -82,7 +81,7 @@ async function convertSharedHtml(url: string, htmlFile: string): Promise<Convert
  * Filter rules — only act on URLs that are:
  *   - http(s) (not file://, content://, readest://, blob:, data:)
  *   - NOT an annotation deep link (those go to useOpenLaunchLinks)
- *   - NOT a reader sign-in link (those go to useOpenDeviceLink)
+ *   - NOT a legacy reader sign-in link
  *
  * Failures surface as toasts. Successful clips show "Saving article…"
  * then "Saved to your library." once `ingestFile` completes.
@@ -90,7 +89,6 @@ async function convertSharedHtml(url: string, htmlFile: string): Promise<Convert
 export function useClipUrlIngress() {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
-  const { user } = useAuth();
   const inflight = useRef<Set<string>>(new Set());
 
   const showShareError = useCallback(
@@ -113,8 +111,8 @@ export function useClipUrlIngress() {
       const { library } = useLibraryStore.getState();
       const { settings } = useSettingsStore.getState();
       const ingested = await ingestFile(
-        { file, books: library, forceUpload: true },
-        { appService, settings, isLoggedIn: !!user },
+        { file, books: library },
+        { appService, settings, isLoggedIn: false },
       );
       if (!ingested) {
         throw new Error('Import produced no book');
@@ -135,7 +133,7 @@ export function useClipUrlIngress() {
         timeout: 3000,
       });
     },
-    [_, appService, envConfig, user],
+    [_, appService, envConfig],
   );
 
   const clipAndImport = useCallback(
@@ -231,13 +229,9 @@ export function useClipUrlIngress() {
       // Annotation deep links can come over https (web.readest.com).
       // Skip them — useOpenLaunchLinks owns that path.
       if (parseAnnotationDeepLink(url)) return;
-      // Share links (https://web.readest.com/s/{token}) also arrive over https.
-      // Skip them — useOpenShareLink owns that path. Without this guard the
-      // share landing URL is run through the article clipper instead of
-      // importing the shared book.
+      // Ignore hosted share landing pages instead of importing them as articles.
       if (parseShareDeepLink(url)) return;
-      // Reader sign-in links (https://web.readest.com/link?code=…) open the
-      // /link page; useOpenDeviceLink owns that path.
+      // Ignore legacy reader sign-in links instead of importing them as articles.
       if (parseDeviceLinkDeepLink(url)) return;
       void clipAndImport(url);
     };

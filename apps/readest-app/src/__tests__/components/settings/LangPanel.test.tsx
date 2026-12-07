@@ -184,23 +184,12 @@ describe('LangPanel — Custom Translators premium gate', () => {
     cleanup();
   });
 
-  it('sends a signed-out reader to sign in', () => {
+  it('opens Custom Translators without a Readest account', () => {
     render(<LangPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
-
-    expect(getCustomTranslatorsRow().textContent).toContain('Premium');
+    expect(getCustomTranslatorsRow().textContent).not.toContain('Premium');
     fireEvent.click(getCustomTranslatorsRow());
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/auth\?redirect=/));
-  });
-
-  it('sends a free user to the plans page', () => {
-    state.token = sessionToken({ plan: 'free' });
-    state.user = { id: 'u' };
-
-    render(<LangPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
-
-    fireEvent.click(getCustomTranslatorsRow());
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/user\?redirect=/));
-    expect(screen.queryByText('Add Translator')).toBeNull();
+    expect(screen.getByText('Add Translator')).toBeDefined();
+    expect(state.push).not.toHaveBeenCalled();
   });
 
   it('opens the sub-page for a subscriber', () => {

@@ -94,15 +94,12 @@ describe('isCustomTranslatorAllowed', () => {
     expect(isCustomTranslatorAllowed(mockToken({ customization_purchased: true }))).toBe(true);
   });
 
-  it('denies a free user and a storage-only buyer', () => {
-    expect(isCustomTranslatorAllowed(mockToken({ plan: 'free' }))).toBe(false);
-    expect(
-      isCustomTranslatorAllowed(mockToken({ plan: 'free', storage_purchased_bytes: 1e9 })),
-    ).toBe(false);
+  it('allows a custom translator without a paid plan', () => {
+    expect(isCustomTranslatorAllowed(mockToken({ plan: 'free' }))).toBe(true);
   });
 
-  it('denies a signed-out reader', () => {
-    expect(isCustomTranslatorAllowed(null)).toBe(false);
+  it('allows a custom translator without an account', () => {
+    expect(isCustomTranslatorAllowed(null)).toBe(true);
   });
 
   it('allows a signed-out reader on a self-hosted deployment', () => {
@@ -112,11 +109,7 @@ describe('isCustomTranslatorAllowed', () => {
 });
 
 describe('isAnkiAllowed', () => {
-  it('needs a paid plan or the customization purchase', () => {
-    expect(isAnkiAllowed('free', false)).toBe(false);
-    expect(isAnkiAllowed('plus', false)).toBe(true);
-    expect(isAnkiAllowed('pro', false)).toBe(true);
-    expect(isAnkiAllowed('free', true)).toBe(true);
-    expect(isAnkiAllowed('purchase', false)).toBe(false);
+  it('allows Anki without a paid plan', () => {
+    expect(isAnkiAllowed('free', false)).toBe(true);
   });
 });

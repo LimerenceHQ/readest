@@ -18,9 +18,11 @@ const nativeClient = vi.hoisted(() => ({
     },
   ]),
 }));
+const fetchReadestCatalog = vi.hoisted(() =>
+  vi.fn(async () => [{ id: 'readest', name: 'Readest', lang: 'ja' }]),
+);
 
 vi.mock('@/services/tts/voicePreview', () => ({
-  READEST_TTS_ENGINE: 'readest-tts',
   getNativeClient: () => nativeClient,
 }));
 vi.mock('@/services/tts/providers/edge', () => ({
@@ -33,7 +35,7 @@ vi.mock('@/services/tts/providers/edge', () => ({
 vi.mock('@/services/tts/providers/readest', () => ({
   ReadestVoiceProvider: class {
     label = 'Readest Voice';
-    getAllVoices = async () => [];
+    getAllVoices = fetchReadestCatalog;
   },
 }));
 vi.mock('@/services/tts/providers/openaiCompatible', () => ({
@@ -57,7 +59,6 @@ const load = (platform: Partial<AppService>) =>
   loadVoiceLibrary({
     appService: platform as AppService,
     customServices: () => [],
-    customAllowed: false,
   });
 
 describe('loadVoiceLibrary', () => {
@@ -81,5 +82,11 @@ describe('loadVoiceLibrary', () => {
     expect(nativeClient.init).not.toHaveBeenCalled();
     expect(library.languages).toEqual([]);
     expect(await library.getVoices('de')).toEqual([]);
+  });
+
+  test('does not request the official voice catalog', async () => {
+    const library = await load({ isAndroidApp: true });
+    expect(fetchReadestCatalog).not.toHaveBeenCalled();
+    expect(library.languages).toEqual(['de']);
   });
 });

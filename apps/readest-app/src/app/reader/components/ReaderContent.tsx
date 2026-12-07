@@ -35,8 +35,6 @@ import { getLockedPanX } from '../utils/lockedPan';
 import { BOOK_IDS_SEPARATOR } from '@/services/constants';
 import { saveBookMetadataEdit } from '@/services/bookMetadataEdit';
 import { BookDetailModal } from '@/components/metadata';
-import ShareBookDialog from '@/app/library/components/ShareBookDialog';
-import { useAuth } from '@/context/AuthContext';
 import { useNotebookDocumentStore } from '@/store/notebookDocumentStore';
 import { canTransitionWithNotebookRecovery } from '../services/notebookDocumentCoordinator';
 import {
@@ -95,11 +93,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   useBookDataStore((s) => s.getBookData(bookKeys?.[0] ?? '')?.book);
   useBookDataStore((s) => s.getBookData(bookKeys?.[0] ?? '')?.bookDoc);
   useBookDataStore((s) => (audiobookBookKey ? s.getBookData(audiobookBookKey)?.bookDoc : null));
-  const [shareDialogState, setShareDialogState] = useState<{
-    book: Book;
-    cfi: string | null;
-  } | null>(null);
-  const { user } = useAuth();
   const isInitiating = useRef(false);
   const [loading, setLoading] = useState(false);
   const [errorLoading, setErrorLoading] = useState(false);
@@ -207,29 +200,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
       eventDispatcher.offSync('show-book-details', handleShowBookDetails);
     };
   }, []);
-
-  useEffect(() => {
-    const handleShareIntent = (event: CustomEvent) => {
-      const detail = event.detail as { book: Book; cfi?: string | null } | undefined;
-      if (!detail?.book) return;
-      if (!user) {
-        eventDispatcher.dispatch('toast', {
-          type: 'info',
-          message: _('Sign in to share books'),
-          timeout: 2500,
-        });
-        return;
-      }
-      setShareDialogState({
-        book: detail.book,
-        cfi: detail.cfi ?? null,
-      });
-    };
-    eventDispatcher.on('show-share-dialog', handleShareIntent);
-    return () => {
-      eventDispatcher.off('show-share-dialog', handleShareIntent);
-    };
-  }, [user, _]);
 
   useEffect(() => {
     if (bookKeys && bookKeys.length > 0) {
@@ -518,16 +488,10 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
           book={showDetailsBook}
           onClose={() => setShowDetailsBook(null)}
           handleBookMetadataUpdate={(book, metadata, tags) =>
-            saveBookMetadataEdit(envConfig, book, metadata, tags, !!user)
+            saveBookMetadataEdit(envConfig, book, metadata, tags, false)
           }
         />
       )}
-      <ShareBookDialog
-        isOpen={!!shareDialogState}
-        book={shareDialogState?.book ?? null}
-        cfi={shareDialogState?.cfi ?? null}
-        onClose={() => setShareDialogState(null)}
-      />
       {blockedNotebookBookKey && (
         <ModalPortal>
           <NotebookTransitionAlert

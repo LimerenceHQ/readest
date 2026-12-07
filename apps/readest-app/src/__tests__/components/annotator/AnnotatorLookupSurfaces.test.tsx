@@ -602,7 +602,6 @@ describe('the Context Dictionary tool (#7497)', () => {
 
   test.each([
     ['an OpenAI-compatible translator', () => (h.contextTranslator = undefined)],
-    ['premium', () => (h.token = null)],
   ])('is unavailable without %s', async (_name, withhold) => {
     withhold();
     h.viewSettings.annotationToolbarItems = ['contextdictionary'];
@@ -692,7 +691,6 @@ describe('the X-Ray tool', () => {
 
   test.each([
     ['an OpenAI-compatible translator', () => (h.contextTranslator = undefined)],
-    ['premium', () => (h.token = null)],
   ])('is unavailable without %s', async (_name, withhold) => {
     withhold();
     h.viewSettings.annotationToolbarItems = ['xray'];

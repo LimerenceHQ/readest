@@ -7,8 +7,14 @@ vi.mock('@/services/transferManager', () => ({
   transferManager: { queueUpload: vi.fn() },
 }));
 
+vi.mock('@/services/sync/cloudSyncProvider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/sync/cloudSyncProvider')>();
+  return { ...actual, isReadestCloudStorageActive: vi.fn(actual.isReadestCloudStorageActive) };
+});
+
 import { ingestFile } from '@/services/ingestService';
 import { transferManager } from '@/services/transferManager';
+import { isReadestCloudStorageActive } from '@/services/sync/cloudSyncProvider';
 import type { Book } from '@/types/book';
 import type { AppService, OsPlatform } from '@/types/system';
 import type { SystemSettings } from '@/types/settings';
@@ -55,6 +61,7 @@ function makeDeps(
 describe('ingestFile', () => {
   beforeEach(() => {
     vi.mocked(transferManager.queueUpload).mockClear();
+    vi.mocked(isReadestCloudStorageActive).mockReset();
   });
 
   test('returns the imported book', async () => {
@@ -154,6 +161,7 @@ describe('ingestFile', () => {
   });
 
   test('forceUpload queues an upload even when book sync is turned off', async () => {
+    vi.mocked(isReadestCloudStorageActive).mockReturnValueOnce(true);
     const { appService, settings, isLoggedIn } = makeDeps({
       bookSyncEnabled: false,
       isLoggedIn: true,
@@ -166,6 +174,7 @@ describe('ingestFile', () => {
   });
 
   test('queues an upload by default without forceUpload', async () => {
+    vi.mocked(isReadestCloudStorageActive).mockReturnValueOnce(true);
     const { appService, settings, isLoggedIn } = makeDeps({
       isLoggedIn: true,
     });
@@ -226,6 +235,17 @@ describe('ingestFile', () => {
       { file: 'book.epub', books: [], forceUpload: true },
       { appService, settings, isLoggedIn },
     );
+    expect(transferManager.queueUpload).not.toHaveBeenCalled();
+  });
+
+  test('keeps an import local even with stale account and cloud settings', async () => {
+    const { appService, settings } = makeDeps({ isLoggedIn: true });
+    settings.readestCloud = { enabled: true };
+    const result = await ingestFile(
+      { file: 'book.epub', books: [], forceUpload: true },
+      { appService, settings, isLoggedIn: true },
+    );
+    expect(result).toMatchObject({ hash: 'hash1' });
     expect(transferManager.queueUpload).not.toHaveBeenCalled();
   });
 
@@ -632,6 +652,7 @@ describe('ingestFile', () => {
   // when set, which is asserted in cloud-service.test.ts.
 
   test('queues an in-place book by default (book.filePath set)', async () => {
+    vi.mocked(isReadestCloudStorageActive).mockReturnValueOnce(true);
     const { appService, settings, isLoggedIn } = makeDeps({
       isLoggedIn: true,
       externalLibraryFolders: ['/Users/me/Library'],
@@ -645,6 +666,7 @@ describe('ingestFile', () => {
   });
 
   test('forceUpload still queues an in-place book even when book sync is off', async () => {
+    vi.mocked(isReadestCloudStorageActive).mockReturnValueOnce(true);
     const { appService, settings, isLoggedIn } = makeDeps({
       bookSyncEnabled: false,
       isLoggedIn: true,

@@ -10,7 +10,6 @@ import {
   RiBookShelfLine,
   RiBookmark3Line,
   RiCheckLine,
-  RiCloudFill,
   RiCloudLine,
   RiDatabase2Line,
   RiFileList3Line,
@@ -20,7 +19,6 @@ import {
   RiMicrosoftLine,
   RiPlanetLine,
   RiRssLine,
-  RiSendPlaneLine,
   RiSubtractLine,
   RiWifiLine,
 } from 'react-icons/ri';
@@ -33,13 +31,7 @@ import {
   readFlowState,
   resetFlowLog,
 } from '@/services/sync/dataFlow/log';
-import type {
-  ConnectorId,
-  FlowDirection,
-  FlowEntry,
-  FlowKind,
-  FlowState,
-} from '@/services/sync/dataFlow/types';
+import type { FlowDirection, FlowEntry, FlowKind, FlowState } from '@/services/sync/dataFlow/types';
 import { formatSyncTimeFromNow } from '@/utils/time';
 import SubPageHeader from '../SubPageHeader';
 import { BoxedList, NavigationRow, SettingsRow } from '../primitives';
@@ -53,8 +45,7 @@ const NODE_HEIGHT = 48;
 const NODE_GAP = 8;
 const LINES_WIDTH = 72;
 
-const ICONS: Record<ConnectorId, React.ElementType> = {
-  'readest-cloud': RiCloudFill,
+const ICONS: Record<FlowConnector['id'], React.ElementType> = {
   kosync: RiBookOpenLine,
   bookorbit: RiPlanetLine,
   grimmory: RiBookShelfLine,
@@ -66,7 +57,6 @@ const ICONS: Record<ConnectorId, React.ElementType> = {
   audiobookshelf: RiHeadphoneLine,
   opds: RiRssLine,
   localsend: RiWifiLine,
-  send: RiSendPlaneLine,
   webdav: RiCloudLine,
   gdrive: RiGoogleLine,
   s3: RiDatabase2Line,
@@ -227,7 +217,7 @@ const ConnectorDetail: React.FC<{
   connector: FlowConnector;
   state: FlowState;
   onBack: () => void;
-  onOpenSettings: (id: ConnectorId) => void;
+  onOpenSettings: (id: FlowConnector['id']) => void;
 }> = ({ connector, state, onBack, onOpenSettings }) => {
   const _ = useTranslation();
   const { flows } = useFlowLabels();
@@ -319,7 +309,7 @@ const ConnectorDetail: React.FC<{
 
 interface DataFlowPageProps {
   onBack: () => void;
-  onOpenSettings: (id: ConnectorId) => void;
+  onOpenSettings: (id: FlowConnector['id']) => void;
 }
 
 /**
@@ -333,7 +323,7 @@ const DataFlowPage: React.FC<DataFlowPageProps> = ({ onBack, onOpenSettings }) =
   const { health } = useFlowLabels();
   const connectors = useFlowConnectors();
   const state = useFlowState();
-  const [selectedId, setSelectedId] = useState<ConnectorId | null>(null);
+  const [selectedId, setSelectedId] = useState<FlowConnector['id'] | null>(null);
   const [checking, setChecking] = useState(false);
 
   const runChecks = async (list: FlowConnector[]) => {

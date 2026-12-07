@@ -1998,7 +1998,7 @@ describe('useTTSControl handleHighlightMark cross-section navigation', () => {
         };
 
         const toNextSection = async () => {
-          const onSectionChange = vi.mocked(TTSController).mock.calls.at(-1)![4] as (
+          const onSectionChange = vi.mocked(TTSController).mock.calls.at(-1)![3] as (
             index: number,
           ) => Promise<void>;
           await act(async () => {
@@ -2158,7 +2158,7 @@ describe('useTTSControl handleHighlightMark cross-section navigation', () => {
 
     it('does not move the view to the next section the voice starts', async () => {
       await setupAndCaptureHighlightHandler();
-      const onSectionChange = vi.mocked(TTSController).mock.calls.at(-1)![4] as (
+      const onSectionChange = vi.mocked(TTSController).mock.calls.at(-1)![3] as (
         index: number,
       ) => Promise<void>;
       mockView.renderer.goTo.mockClear();
@@ -2620,7 +2620,7 @@ describe('useTTSControl gap control (handleSetSentenceGap / handleSupportsGapCon
   });
 });
 
-describe('useTTSControl quota toast', () => {
+describe('useTTSControl standalone playback', () => {
   beforeEach(() => {
     ttsControllerInstances.length = 0;
     pendingInitResolvers.length = 0;
@@ -2646,18 +2646,18 @@ describe('useTTSControl quota toast', () => {
     });
   };
 
-  it('shows a toast when the premium TTS quota is exceeded', async () => {
+  it('starts without subscribing to Readest account or quota events', async () => {
     await startSession();
     const controller = ttsControllerInstances[0] as {
       addEventListener: ReturnType<typeof vi.fn>;
     };
-    const call = controller.addEventListener.mock.calls.find(
-      (args: unknown[]) => args[0] === 'tts-quota-exceeded',
+    expect(controller.addEventListener).not.toHaveBeenCalledWith(
+      'tts-quota-exceeded',
+      expect.any(Function),
     );
-    expect(call).toBeDefined();
-    const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatch');
-    (call![1] as () => void)();
-    expect(dispatchSpy).toHaveBeenCalledWith('toast', expect.objectContaining({ type: 'error' }));
-    dispatchSpy.mockRestore();
+    expect(controller.addEventListener).not.toHaveBeenCalledWith(
+      'tts-need-auth',
+      expect.any(Function),
+    );
   });
 });

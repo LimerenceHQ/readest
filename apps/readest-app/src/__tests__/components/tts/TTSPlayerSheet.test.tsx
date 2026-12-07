@@ -97,27 +97,9 @@ vi.mock('@/services/tts/voicePreview', () => ({
   primeVoicePreview: vi.fn(),
   suspendReadingForPreview: preview.suspend,
   playVoicePreview: preview.play,
-  READEST_TTS_ENGINE: 'readest-tts',
   XUNFEI_TTS_ENGINE: 'xunfei-tts',
 }));
 
-// Premium gating for the offline-audio row. Defaults to a signed-in premium
-// user so the existing tests (which don't render the row) are unaffected;
-// the gating tests below flip these.
-const { routerPush, mockAuth, mockQuota } = vi.hoisted(() => ({
-  routerPush: vi.fn(),
-  mockAuth: { user: { id: 'u' } as { id: string } | null },
-  mockQuota: {
-    userProfilePlan: 'pro' as 'free' | 'plus' | 'pro' | 'purchase' | undefined,
-  },
-}));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: routerPush }) }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ user: mockAuth.user, token: 'tok' }),
-}));
-vi.mock('@/hooks/useQuotaStats', () => ({
-  useQuotaStats: () => ({ userProfilePlan: mockQuota.userProfilePlan }),
-}));
 vi.mock('@/app/reader/components/tts/TTSChaptersView', () => ({
   default: () => <div>chapters-view</div>,
 }));
@@ -216,9 +198,6 @@ describe('TTSPlayerSheet', () => {
     getBookData.mockReturnValue({
       book: { title: 'Alice in Wonderland', coverImageUrl: null },
     });
-    // Default: signed-in premium user (the row-less tests never hit the gate).
-    mockAuth.user = { id: 'u' };
-    mockQuota.userProfilePlan = 'pro';
     preview.suspend.mockResolvedValue(false);
     preview.play.mockImplementation(
       (_req, signal: AbortSignal, { onStart }: { onStart: () => void }) =>
@@ -932,40 +911,12 @@ describe('TTSPlayerSheet', () => {
     ...over,
   });
 
-  test('offline audio row: a premium user has no badge and opens the chapters view', () => {
-    mockQuota.userProfilePlan = 'pro';
+  test('offline audio opens without an account', () => {
     const props = makeProps({ downloads: makeDownloads() });
     render(<TTSPlayerSheet {...props} />);
-    const row = screen.getByLabelText('Offline Audio');
     expect(screen.queryByText('Premium')).toBeNull();
-    expect(screen.getByText('1 of 1 downloaded')).toBeTruthy();
-    fireEvent.click(row);
+    fireEvent.click(screen.getByLabelText('Offline Audio'));
     expect(screen.getByText('chapters-view')).toBeTruthy();
-    expect(routerPush).not.toHaveBeenCalled();
-  });
-
-  test('offline audio row: a free user sees a Premium badge and is routed to upgrade', () => {
-    mockQuota.userProfilePlan = 'free';
-    const props = makeProps({ downloads: makeDownloads() });
-    render(<TTSPlayerSheet {...props} />);
-    expect(screen.getByText('Premium')).toBeTruthy();
-    expect(screen.getByText('Download chapters for offline playback')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Offline Audio'));
-    expect(routerPush).toHaveBeenCalledWith(expect.stringMatching(/^\/user\?redirect=/));
-    expect(props.onClose).toHaveBeenCalled();
-    // The premium chapters view must not open for a free user.
-    expect(screen.queryByText('chapters-view')).toBeNull();
-  });
-
-  test('offline audio row: a signed-out user is routed to sign-in', () => {
-    mockAuth.user = null;
-    mockQuota.userProfilePlan = undefined;
-    const props = makeProps({ downloads: makeDownloads() });
-    render(<TTSPlayerSheet {...props} />);
-    expect(screen.getByText('Premium')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Offline Audio'));
-    expect(routerPush).toHaveBeenCalledWith(expect.stringContaining('/auth?redirect='));
-    expect(screen.queryByText('chapters-view')).toBeNull();
   });
 
   // Books with recorded narration (EPUB 3 Media Overlays) surface the narrator
@@ -1021,18 +972,17 @@ describe('TTSPlayerSheet', () => {
     expect(viewSettings['ttsUseNarration']).toBeUndefined();
   });
 
-  test('a voice row names its gender and language, and premium voices the plan', async () => {
+  test('a voice row names its gender and language', async () => {
     const groups = [
       {
-        id: 'readest-tts',
-        name: 'Readest Voice',
-        engine: 'readest-tts',
+        id: 'web-speech',
+        name: 'Web Speech',
+        engine: 'web-speech',
         voices: [
           {
             id: 'omnivoice:xiaoyu',
             name: 'Xiaoyu',
             lang: 'zh-CN',
-            tier: 'pro' as const,
             disabled: true,
           },
         ],
@@ -1056,14 +1006,14 @@ describe('TTSPlayerSheet', () => {
     fireEvent.click(screen.getByLabelText('Voice'));
     const row = (name: string) => screen.getAllByText(name).at(-1)!.closest('button')!;
     const xiaoyu = await waitFor(() => row('Xiaoyu'));
-    // A locked voice is greyed and badged with the plan that unlocks it.
+    // Unavailable voices are shown as disabled.
     expect(xiaoyu.innerHTML).toContain('text-base-content/60');
-    expect(xiaoyu.textContent).toContain('Pro');
+    expect(xiaoyu.disabled).toBe(true);
     const ava = row('Ava');
     expect(ava.textContent).toContain('Female');
     expect(ava.textContent).toMatch(/English \(United States\) · Multilingual/);
     // Every engine is listed under its own heading, none folded away.
-    expect(screen.getByRole('heading', { name: 'Readest Voice' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Web Speech' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Edge TTS' })).toBeTruthy();
   });
 
@@ -1155,56 +1105,6 @@ describe('TTSPlayerSheet', () => {
     await waitFor(() => screen.getByText('Jane Reader'));
     expect(screen.queryByLabelText('Preview Jane Reader')).toBeNull();
     expect(screen.getByLabelText('Preview Guy')).toBeTruthy();
-  });
-
-  test('a Readest voice the plan lacks sends the reader to upgrade', async () => {
-    const groups = [
-      {
-        id: 'readest-tts',
-        name: 'Readest Voice',
-        voices: [
-          {
-            id: 'omnivoice:clara',
-            name: 'Clara',
-            lang: 'en-US',
-            tier: 'pro' as const,
-            disabled: true,
-          },
-        ],
-      },
-    ];
-    const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(groups) });
-    render(<TTSPlayerSheet {...props} />);
-    fireEvent.click(screen.getByLabelText('Voice'));
-    fireEvent.click(await waitFor(() => screen.getByText('Clara')));
-    expect(props.onSetVoice).not.toHaveBeenCalled();
-    expect(routerPush).toHaveBeenCalledWith(expect.stringMatching(/^\/user\?redirect=/));
-    expect(props.onClose).toHaveBeenCalled();
-  });
-
-  test('a signed-out reader tapping a Readest voice is sent to sign in', async () => {
-    mockAuth.user = null;
-    const groups = [
-      {
-        id: 'readest-tts',
-        name: 'Readest Voice',
-        voices: [
-          {
-            id: 'kokoro:af_heart',
-            name: 'Heart',
-            lang: 'en-US',
-            tier: 'plus' as const,
-            disabled: true,
-          },
-        ],
-      },
-    ];
-    const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(groups) });
-    render(<TTSPlayerSheet {...props} />);
-    fireEvent.click(screen.getByLabelText('Voice'));
-    fireEvent.click(await waitFor(() => screen.getByText('Heart')));
-    expect(props.onSetVoice).not.toHaveBeenCalled();
-    expect(routerPush).toHaveBeenCalledWith(expect.stringMatching(/^\/auth/));
   });
 
   test('reopening the sheet returns to the main view', async () => {

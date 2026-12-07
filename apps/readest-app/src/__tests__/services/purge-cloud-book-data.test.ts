@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SyncClient } from '@/libs/sync';
 import type { SystemSettings } from '@/types/settings';
 import { purgeCloudBookData } from '@/services/purgeCloudBookData';
+import { isReadestCloudEnabled } from '@/services/sync/cloudSyncProvider';
 import { useSettingsStore } from '@/store/settingsStore';
+
+vi.mock('@/services/sync/cloudSyncProvider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/sync/cloudSyncProvider')>();
+  return { ...actual, isReadestCloudEnabled: vi.fn(actual.isReadestCloudEnabled) };
+});
 
 const makeSyncClient = () =>
   ({
@@ -20,11 +26,12 @@ const setSettings = (settings: Partial<SystemSettings>) => {
 
 beforeEach(() => {
   setSettings({});
+  vi.mocked(isReadestCloudEnabled).mockReset();
 });
 
 describe('purgeCloudBookData', () => {
-  test('skips Readest server calls when Readest Cloud is explicitly disabled (#7826)', async () => {
-    setSettings({ readestCloud: { enabled: false } } as Partial<SystemSettings>);
+  test('skips Readest server calls even with a legacy Readest Cloud opt-in', async () => {
+    setSettings({ readestCloud: { enabled: true } });
     const syncClient = makeSyncClient();
     syncClient.pullChanges.mockRejectedValue(new Error('Network unreachable'));
 
@@ -43,6 +50,7 @@ describe('purgeCloudBookData', () => {
   });
 
   test('purges configs and notes when Readest Cloud is enabled alongside a third-party provider (#5062)', async () => {
+    vi.mocked(isReadestCloudEnabled).mockReturnValueOnce(true);
     setSettings({
       readestCloud: { enabled: true },
       webdav: { enabled: true },
@@ -71,6 +79,7 @@ describe('purgeCloudBookData', () => {
   });
 
   test('fails fast when Readest Cloud is enabled and the server is unreachable', async () => {
+    vi.mocked(isReadestCloudEnabled).mockReturnValueOnce(true);
     const syncClient = makeSyncClient();
     syncClient.pullChanges.mockRejectedValue(new Error('Failed to pull changes'));
 
@@ -80,6 +89,7 @@ describe('purgeCloudBookData', () => {
   });
 
   test('does not push when the book has no cloud configs or active notes', async () => {
+    vi.mocked(isReadestCloudEnabled).mockReturnValueOnce(true);
     const syncClient = makeSyncClient();
 
     await purgeCloudBookData('book-1', syncClient);

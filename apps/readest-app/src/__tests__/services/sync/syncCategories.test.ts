@@ -27,14 +27,14 @@ beforeEach(() => clearSettings());
 afterEach(() => clearSettings());
 
 describe('isSyncCategoryEnabled', () => {
-  test('defaults to true when settings are not loaded yet', () => {
-    expect(isSyncCategoryEnabled('book')).toBe(true);
+  test('keeps cloud-only book sync off before settings load', () => {
+    expect(isSyncCategoryEnabled('book')).toBe(false);
     expect(isSyncCategoryEnabled('dictionary')).toBe(true);
   });
 
-  test('defaults to true when syncCategories map is missing', () => {
+  test('keeps cloud-only book sync off when the category map is missing', () => {
     setSettings({});
-    expect(isSyncCategoryEnabled('book')).toBe(true);
+    expect(isSyncCategoryEnabled('book')).toBe(false);
     expect(isSyncCategoryEnabled('opds_catalog')).toBe(true);
   });
 
@@ -43,11 +43,10 @@ describe('isSyncCategoryEnabled', () => {
     expect(isSyncCategoryEnabled('dictionary')).toBe(true);
   });
 
-  test('returns false only when category is explicitly false', () => {
+  test('respects disabled category preferences and retired cloud channels', () => {
     setSettings({ syncCategories: { dictionary: false } });
     expect(isSyncCategoryEnabled('dictionary')).toBe(false);
-    // Other unset categories still default to true.
-    expect(isSyncCategoryEnabled('font')).toBe(true);
+    expect(isSyncCategoryEnabled('font')).toBe(false);
   });
 
   describe('book_data', () => {
@@ -79,14 +78,14 @@ describe('isSyncCategoryEnabled', () => {
       expect(isSyncCategoryEnabled('note')).toBe(false);
     });
 
-    test('fonts follow the file provider while Readest Cloud is off (#7793)', () => {
+    test('fonts follow the file provider regardless of a legacy Readest Cloud switch', () => {
       setSettings({ webdav: { enabled: true } } as Partial<SystemSettings>);
       expect(isSyncCategoryEnabled('font')).toBe(false);
       setSettings({
         readestCloud: { enabled: true },
         webdav: { enabled: true },
       } as Partial<SystemSettings>);
-      expect(isSyncCategoryEnabled('font')).toBe(true);
+      expect(isSyncCategoryEnabled('font')).toBe(false);
     });
 
     test('legacy plural/singular aliases are gated too', () => {
@@ -114,14 +113,14 @@ describe('isSyncCategoryEnabled', () => {
       expect(isSyncCategoryEnabled('progress')).toBe(false);
     });
 
-    test('no gating when readest is the provider', () => {
+    test('keeps native cloud channels off without a file provider', () => {
       setSettings({
         webdav: { enabled: false },
         googleDrive: { enabled: false },
       } as Partial<SystemSettings>);
-      expect(isSyncCategoryEnabled('book')).toBe(true);
-      expect(isSyncCategoryEnabled('progress')).toBe(true);
-      expect(isSyncCategoryEnabled('note')).toBe(true);
+      expect(isSyncCategoryEnabled('book')).toBe(false);
+      expect(isSyncCategoryEnabled('progress')).toBe(false);
+      expect(isSyncCategoryEnabled('note')).toBe(false);
     });
   });
 
@@ -224,14 +223,14 @@ describe('isSyncCategoryEnabled', () => {
   });
 
   describe('provider gating with multiple providers', () => {
-    test('native book channels stay on when Readest Cloud runs alongside Drive', () => {
+    test('legacy Readest Cloud settings do not re-enable native channels alongside Drive', () => {
       setSettings({
         readestCloud: { enabled: true },
         googleDrive: { enabled: true },
       } as Partial<SystemSettings>);
-      expect(isSyncCategoryEnabled('book')).toBe(true);
-      expect(isSyncCategoryEnabled('progress')).toBe(true);
-      expect(isSyncCategoryEnabled('note')).toBe(true);
+      expect(isSyncCategoryEnabled('book')).toBe(false);
+      expect(isSyncCategoryEnabled('progress')).toBe(false);
+      expect(isSyncCategoryEnabled('note')).toBe(false);
     });
 
     test('native book channels gate off when Readest Cloud is unchecked', () => {

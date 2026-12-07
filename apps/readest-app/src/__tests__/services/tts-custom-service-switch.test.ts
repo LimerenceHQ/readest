@@ -93,7 +93,7 @@ const speechTarget = async () => {
 
 beforeEach(async () => {
   localStorage.clear();
-  controller = new TTSController(null, view, true);
+  controller = new TTSController(null, view);
   controller.setCustomTTSServices(() => services);
   await controller.init();
   await controller.setLang('en');

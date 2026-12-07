@@ -206,7 +206,7 @@ describe('useReplicaPull', () => {
     expect(dictionaryPullCount()).toBe(1);
   });
 
-  test('boot batches non-settings kinds into one pullMany with since=null', async () => {
+  test('boot batches eligible non-settings kinds into one pullMany with since=null', async () => {
     // Boot today: 1 settings call (single-kind, sequential) + 1 batched
     // pullMany call for the rest. Was previously 1 + N parallel
     // calls. The batched call must use `{ since: null }` so each kind
@@ -224,17 +224,15 @@ describe('useReplicaPull', () => {
 
     // Settings still gets its own `replicaPullAndApply` call (the
     // `dictionaryPullCount`-style counter approach is what asserts the
-    // ordering elsewhere). The pullMany path collapses dictionary +
-    // font + texture into a single round-trip with the since=null
-    // override applied uniformly.
+    // ordering elsewhere). Fonts belong to personal file sync in the fork.
     expect(managerMock.pullMany).toHaveBeenCalledTimes(1);
     const [batchedKinds, batchedOpts] = managerMock.pullMany.mock.calls[0]!;
-    expect([...batchedKinds].sort()).toEqual(['dictionary', 'font', 'texture']);
+    expect([...batchedKinds].sort()).toEqual(['dictionary', 'texture']);
     expect(batchedOpts).toEqual({ since: null });
     // pullSpy is `replicaPullAndApply`; expect 1 invocation per kind
-    // (settings + the three from the batch) all running through the
+    // (settings + the two from the batch) all running through the
     // apply path.
-    expect(pullSpy).toHaveBeenCalledTimes(4);
+    expect(pullSpy).toHaveBeenCalledTimes(3);
   });
 
   test('skips when appService is null', () => {

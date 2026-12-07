@@ -93,7 +93,7 @@ const view = {
 
 // A Read Aloud session: a new controller, initialized as the reader starts it.
 const startReadAloud = async () => {
-  const controller = new TTSController(null, view, true);
+  const controller = new TTSController(null, view);
   controller.setCustomTTSServices(() => services);
   await controller.init();
   await controller.setLang('de');

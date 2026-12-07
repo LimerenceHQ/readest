@@ -67,10 +67,11 @@ describe('getBookDataDestinations', () => {
     expect(await ids()).toEqual([]);
   });
 
-  test('adds Readest Cloud for an uploaded book', async () => {
+  test('uses the file provider for an uploaded book with legacy Readest Cloud enabled', async () => {
     gateMock.mockReturnValue({ readest: true, backends: ['webdav'], paused: false });
     setSettings({ readestCloud: { enabled: true } } as Partial<SystemSettings>);
-    expect(await ids()).toEqual(['readest', 'webdav']);
+    expect(await ids()).toEqual(['webdav']);
+    expect(getUserIDMock).not.toHaveBeenCalled();
   });
 
   test('skips Readest Cloud for a book that is not uploaded', async () => {
@@ -121,11 +122,11 @@ describe('hasBookDataDestination', () => {
     expect(createProviderMock).not.toHaveBeenCalled();
   });
 
-  test('counts Readest Cloud for an uploaded book of the stored user, without a session check', () => {
+  test('ignores a legacy Readest Cloud selection and stored user', () => {
     gateMock.mockReturnValue({ readest: true, backends: [], paused: false });
     setSettings({ readestCloud: { enabled: true } } as Partial<SystemSettings>);
     signIn('u1');
-    expect(hasBookDataDestination('h')).toBe(true);
+    expect(hasBookDataDestination('h')).toBe(false);
     signIn();
     expect(hasBookDataDestination('h')).toBe(false);
     signIn('u1');

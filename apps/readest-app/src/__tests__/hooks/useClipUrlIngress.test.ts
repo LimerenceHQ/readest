@@ -10,7 +10,6 @@ vi.mock('@/services/environment', async (orig) => {
   return { ...actual, isTauriAppPlatform: () => true };
 });
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: {}, envConfig: {} }) }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (k: string) => k }));
 // Clip pipeline collaborators — should never be reached for share links; stub
 // so an accidental article-clip can't blow up the test environment.
@@ -68,7 +67,12 @@ describe('useClipUrlIngress share-extension pending saves', () => {
       );
     });
     const { ingestFile } = await import('@/services/ingestService');
-    await vi.waitFor(() => expect(ingestFile).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(ingestFile).toHaveBeenCalledWith(
+        expect.not.objectContaining({ forceUpload: true }),
+        expect.objectContaining({ isLoggedIn: false }),
+      ),
+    );
     expect(invokeMock).not.toHaveBeenCalledWith('clip_url', expect.anything());
   });
 
@@ -120,7 +124,6 @@ describe('useClipUrlIngress deep-link routing', () => {
       urls: ['https://web.readest.com/s/Qmup0X1A8ovl2FmKJKA8mB'],
     });
     await Promise.resolve();
-    // Share links belong to useOpenShareLink; the clipper must leave them alone.
     expect(invokeMock).not.toHaveBeenCalled();
   });
 
@@ -130,7 +133,6 @@ describe('useClipUrlIngress deep-link routing', () => {
       urls: ['https://web.readest.com/link?code=RQGF-WDCF'],
     });
     await Promise.resolve();
-    // Sign-in links belong to useOpenDeviceLink, which opens the /link page.
     expect(invokeMock).not.toHaveBeenCalled();
   });
 

@@ -7,9 +7,22 @@ vi.mock('@/services/transferManager', () => ({
   transferManager: { queueUpload: vi.fn() },
 }));
 
+vi.mock('@/services/sync/cloudSyncProvider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/sync/cloudSyncProvider')>();
+  return {
+    ...actual,
+    isReadestCloudEnabled: vi.fn(actual.isReadestCloudEnabled),
+    isReadestCloudStorageActive: vi.fn(actual.isReadestCloudStorageActive),
+  };
+});
+
 import { transferManager } from '@/services/transferManager';
 import { useSettingsStore } from '@/store/settingsStore';
 import { queueOPDSBookUploads } from '@/services/opds/cloudUpload';
+import {
+  isReadestCloudEnabled,
+  isReadestCloudStorageActive,
+} from '@/services/sync/cloudSyncProvider';
 
 const mockedQueueUpload = vi.mocked(transferManager.queueUpload);
 
@@ -30,8 +43,9 @@ const setSettings = (settings: Partial<SystemSettings>) => {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  // Readest Cloud is active by default (no third-party provider enabled).
   setSettings({});
+  vi.mocked(isReadestCloudEnabled).mockReset();
+  vi.mocked(isReadestCloudStorageActive).mockReset();
 });
 
 afterEach(() => {
@@ -41,6 +55,8 @@ afterEach(() => {
 
 describe('queueOPDSBookUploads', () => {
   test('queues an upload for a new book after the init delay', () => {
+    vi.mocked(isReadestCloudEnabled).mockReturnValueOnce(true);
+    vi.mocked(isReadestCloudStorageActive).mockReturnValueOnce(true);
     const book = makeBook('b1');
     queueOPDSBookUploads(true, useSettingsStore.getState().settings, [book]);
 
@@ -50,6 +66,8 @@ describe('queueOPDSBookUploads', () => {
   });
 
   test('does NOT queue when the Manage Sync "Books" category is off', () => {
+    vi.mocked(isReadestCloudEnabled).mockReturnValueOnce(true);
+    vi.mocked(isReadestCloudStorageActive).mockReturnValueOnce(true);
     setSettings({ syncCategories: { book: false } });
     queueOPDSBookUploads(true, useSettingsStore.getState().settings, [makeBook('b1')]);
 
@@ -58,14 +76,16 @@ describe('queueOPDSBookUploads', () => {
   });
 
   test('does NOT queue when logged out', () => {
+    vi.mocked(isReadestCloudEnabled).mockReturnValueOnce(true);
+    vi.mocked(isReadestCloudStorageActive).mockReturnValueOnce(true);
     queueOPDSBookUploads(false, useSettingsStore.getState().settings, [makeBook('b1')]);
 
     vi.advanceTimersByTime(3000);
     expect(mockedQueueUpload).not.toHaveBeenCalled();
   });
 
-  test('does NOT queue when Readest Cloud is switched off', () => {
-    setSettings({ readestCloud: { enabled: false } } as Partial<SystemSettings>);
+  test('does NOT queue even with a legacy Readest Cloud opt-in', () => {
+    setSettings({ readestCloud: { enabled: true } });
     queueOPDSBookUploads(true, useSettingsStore.getState().settings, [makeBook('b1')]);
 
     vi.advanceTimersByTime(3000);
@@ -73,6 +93,8 @@ describe('queueOPDSBookUploads', () => {
   });
 
   test('skips books that already have a cloud copy and dedupes by hash', () => {
+    vi.mocked(isReadestCloudEnabled).mockReturnValueOnce(true);
+    vi.mocked(isReadestCloudStorageActive).mockReturnValueOnce(true);
     const fresh = makeBook('fresh');
     const uploaded = makeBook('uploaded', { uploadedAt: 123 });
     queueOPDSBookUploads(true, useSettingsStore.getState().settings, [fresh, fresh, uploaded]);

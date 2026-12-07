@@ -2,27 +2,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * #7755: opening a Premium cloud-sync row while signed out went to /user,
- * which showed "Loading profile..." for a second before bouncing to /auth.
- * A signed-out reader now goes straight to sign-in; a signed-in free one
- * still gets the plans page.
- */
-
-const push = vi.fn();
-const auth = vi.hoisted(() => ({ user: null as { id: string } | null }));
-
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: {}, appService: { isDesktopApp: true, isMacOSApp: true } }),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: auth.user }) }));
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string, o?: Record<string, unknown>) =>
     s.replace(/\{\{(\w+)\}\}/g, (_m, k) => String(o?.[k] ?? '')),
-}));
-vi.mock('@/hooks/useQuotaStats', () => ({
-  useQuotaStats: () => ({ userProfilePlan: 'free', customizationPurchased: false }),
 }));
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({
@@ -41,27 +26,33 @@ vi.mock('@/app/opds/components/CatalogManager', () => ({ CatalogManager: () => n
 
 import IntegrationsPanel from '@/components/settings/IntegrationsPanel';
 
-const premiumRows = ['Google Drive', 'WebDAV', 'S3 Storage', 'OneDrive', 'iCloud'];
+vi.mock('@/components/settings/integrations/GoogleDriveForm', () => ({ default: () => null }));
+vi.mock('@/components/settings/integrations/WebDAVForm', () => ({ default: () => null }));
+vi.mock('@/components/settings/integrations/S3Form', () => ({ default: () => null }));
+vi.mock('@/components/settings/integrations/OneDriveForm', () => ({ default: () => null }));
+vi.mock('@/components/settings/integrations/ICloudForm', () => ({ default: () => null }));
 
-afterEach(() => {
-  cleanup();
-  push.mockClear();
-  auth.user = null;
-});
+afterEach(cleanup);
 
-describe('IntegrationsPanel premium cloud-sync rows', () => {
-  it.each(premiumRows)('opens sign-in directly for %s when signed out', (title) => {
+describe('IntegrationsPanel cloud-sync settings', () => {
+  it.each([
+    ['Google Drive', 'Google Drive'],
+    ['WebDAV', 'WebDAV'],
+    ['S3 Storage', 'S3-Compatible Storage'],
+    ['OneDrive', 'OneDrive'],
+    ['iCloud', 'iCloud'],
+  ])('opens %s settings without a Readest account', (title, heading) => {
     render(<IntegrationsPanel />);
     fireEvent.click(screen.getByRole('button', { name: title }));
-    expect(push).toHaveBeenCalledTimes(1);
-    expect(push.mock.calls[0]![0]).toMatch(/^\/auth\?redirect=/);
+    expect(screen.getByText(heading)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Integrations' })).toBeTruthy();
   });
 
-  it.each(premiumRows)('opens the plans page for %s on a free plan', (title) => {
-    auth.user = { id: 'u1' };
+  it('omits Readest-hosted services and subscription labels', () => {
     render(<IntegrationsPanel />);
-    fireEvent.click(screen.getByRole('button', { name: title }));
-    expect(push).toHaveBeenCalledTimes(1);
-    expect(push.mock.calls[0]![0]).toMatch(/^\/user\?redirect=/);
+
+    expect(screen.queryByText('Readest Cloud')).toBeNull();
+    expect(screen.queryByText('Send to Readest')).toBeNull();
+    expect(screen.queryByText('Premium')).toBeNull();
   });
 });

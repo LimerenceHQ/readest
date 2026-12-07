@@ -3,6 +3,20 @@ import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useTransferStore, TransferItem } from '@/store/transferStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { SystemSettings } from '@/types/settings';
+import { isReadestCloudStorageActive } from '@/services/sync/cloudSyncProvider';
+
+// An isolated, in-memory provider for the queue's legacy upload mechanics.
+// The fork uses the real provider check in the local-only regression below.
+vi.mock('@/services/sync/cloudSyncProvider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/sync/cloudSyncProvider')>();
+  const legacyProvider = (settings: SystemSettings | null | undefined) =>
+    settings?.readestCloud?.enabled ?? !actual.hasAnyThirdPartyEnabled(settings);
+  return {
+    ...actual,
+    isReadestCloudEnabled: vi.fn(legacyProvider),
+    isReadestCloudStorageActive: vi.fn(legacyProvider),
+  };
+});
 
 vi.mock('@/utils/event', () => ({
   eventDispatcher: {
@@ -142,6 +156,20 @@ afterEach(() => {
 });
 
 describe('provider gating of book uploads', () => {
+  test('the fork ignores saved Readest Cloud settings and refuses to upload', async () => {
+    const actual = await vi.importActual<typeof import('@/services/sync/cloudSyncProvider')>(
+      '@/services/sync/cloudSyncProvider',
+    );
+    settingsLoaded({ readestCloud: { enabled: true } } as Partial<SystemSettings>);
+    await vi
+      .mocked(isReadestCloudStorageActive)
+      .withImplementation(actual.isReadestCloudStorageActive, async () => {
+        await initManager();
+        expect(transferManager.queueUpload(makeBook())).toBeNull();
+        expect(Object.keys(useTransferStore.getState().transfers)).toHaveLength(0);
+      });
+  });
+
   test('queueUpload returns null and queues nothing when a third-party provider is selected', async () => {
     webdavSelected();
     await initManager();

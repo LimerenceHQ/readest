@@ -62,10 +62,10 @@ describe('generic provider transfer history', () => {
 });
 
 describe('TransferQueuePanel Upload All', () => {
-  it('is offered while Readest Cloud and Books sync are on', () => {
-    withSettings();
+  it('is hidden even with legacy Readest Cloud and Books sync enabled', () => {
+    withSettings({ readestCloud: { enabled: true }, syncCategories: { book: true } });
     render(<TransferQueuePanel />);
-    expect(screen.queryByLabelText('Upload All')).not.toBeNull();
+    expect(screen.queryByLabelText('Upload All')).toBeNull();
   });
 
   // Uploads made with Books sync off never get a `books` row, so no other
@@ -118,20 +118,21 @@ describe('TransferQueuePanel Download All', () => {
     expect(screen.queryByLabelText('Download All')).toBeNull();
   });
 
-  it('is hidden when the only file provider is paused', () => {
+  it('is offered with a personal file provider and no paid plan', () => {
+    setCachedUserPlan('free');
     withSettings({
       readestCloud: { enabled: false },
       s3: { enabled: true },
     } as Partial<SystemSettings>);
     useLibraryStore.setState({ getVisibleLibrary: () => [cloudOnlyBook] });
     render(<TransferQueuePanel />);
-    expect(screen.queryByLabelText('Download All')).toBeNull();
+    expect(screen.queryByLabelText('Download All')).not.toBeNull();
   });
 
   // A library-wide download would otherwise toast "Book downloaded" once per
   // book for the whole run (#6418); the panel itself shows the progress.
   it('queues the downloads in the background', () => {
-    withSettings();
+    withSettings({ s3: { enabled: true } } as Partial<SystemSettings>);
     useLibraryStore.setState({ getVisibleLibrary: () => [cloudOnlyBook] });
     const queueDownload = vi.spyOn(transferManager, 'queueDownload').mockReturnValue('t-1');
 

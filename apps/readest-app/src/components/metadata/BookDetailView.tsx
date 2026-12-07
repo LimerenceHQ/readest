@@ -44,7 +44,6 @@ interface BookDetailViewProps {
   book: Book;
   metadata: BookMetadata | null;
   fileSize: number | null;
-  shareEnabled?: boolean;
   onEdit?: () => void;
   onRefreshMetadata?: () => void;
   onRefreshCover?: () => void;
@@ -53,7 +52,6 @@ interface BookDetailViewProps {
   onDeleteLocalCopy?: () => void;
   onDownload?: () => void;
   onUpload?: () => void;
-  onShare?: () => void;
   onExport?: () => void;
   /** Download an Audiobookshelf book for offline use (#6256). */
   onDownloadOffline?: () => void;
@@ -66,7 +64,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
   book,
   metadata,
   fileSize,
-  shareEnabled,
   onEdit,
   onRefreshMetadata,
   onRefreshCover,
@@ -75,7 +72,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
   onDeleteLocalCopy,
   onDownload,
   onUpload,
-  onShare,
   onExport,
   onDownloadOffline,
   offlinePremiumLabel,
@@ -260,20 +256,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                     label={_('Refresh Cover')}
                     disabled={!hasLocalFile}
                     onClick={onRefreshCover}
-                  />
-                )}
-                {onShare && (
-                  <MenuItem
-                    noIcon
-                    transient
-                    label={_('Share Book')}
-                    disabled={!shareEnabled}
-                    tooltip={
-                      shareEnabled
-                        ? undefined
-                        : _('Sign in and make the book available to share it')
-                    }
-                    onClick={onShare}
                   />
                 )}
                 {onExport && (

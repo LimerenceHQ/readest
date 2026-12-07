@@ -225,20 +225,14 @@ const baseFont = (overrides: Partial<CustomFont> = {}): CustomFont => ({
 });
 
 describe('queueReplicaBinaryDownload', () => {
-  test('queues the record files for download from the cloud', async () => {
+  test('keeps font downloads out of the retired cloud queue', async () => {
     mockIsReady.mockReturnValue(true);
     mockQueueReplicaDownload.mockReturnValue('t-download');
 
     const result = await queueReplicaBinaryDownload('font', baseFont());
 
-    expect(result).toBe('t-download');
-    expect(mockQueueReplicaDownload).toHaveBeenCalledWith(
-      'font',
-      'font-hash',
-      'Inter Regular',
-      [{ logical: 'Inter-Regular.ttf', lfp: 'font-bundle/Inter-Regular.ttf', byteSize: 1234 }],
-      'Fonts',
-    );
+    expect(result).toBeNull();
+    expect(mockQueueReplicaDownload).not.toHaveBeenCalled();
   });
 
   test('no-ops when user is not authenticated', async () => {
@@ -250,16 +244,14 @@ describe('queueReplicaBinaryDownload', () => {
 });
 
 describe('queueReplicaBinaryDelete', () => {
-  test('queues the record files for deletion from the cloud', async () => {
+  test('keeps font deletion out of the retired cloud queue', async () => {
     mockIsReady.mockReturnValue(true);
     mockQueueReplicaDelete.mockReturnValue('t-delete');
 
     const result = await queueReplicaBinaryDelete('font', baseFont());
 
-    expect(result).toBe('t-delete');
-    expect(mockQueueReplicaDelete).toHaveBeenCalledWith('font', 'font-hash', 'Inter Regular', [
-      'Inter-Regular.ttf',
-    ]);
+    expect(result).toBeNull();
+    expect(mockQueueReplicaDelete).not.toHaveBeenCalled();
   });
 
   test('no-ops for a legacy record without contentId', async () => {

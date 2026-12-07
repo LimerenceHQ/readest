@@ -73,11 +73,13 @@ describe('useCloudSyncStatus (issue #5910)', () => {
     expect(result.current.providers.map((p) => p.kind)).toEqual(['webdav']);
   });
 
-  it('still asks for sign-in when Readest Cloud is the only provider', () => {
+  it('shows no provider and no sign-in prompt with legacy Readest Cloud enabled', () => {
+    mockSettings = { readestCloud: { enabled: true } };
     const { result } = renderHook(() => useCloudSyncStatus(0));
 
-    expect(result.current.needsSignIn).toBe(true);
-    expect(result.current.label).toBe('Sign in to Sync');
+    expect(result.current.providers).toEqual([]);
+    expect(result.current.needsSignIn).toBe(false);
+    expect(result.current.label).toBe('Never synced');
   });
 
   it('ignores the native stamp when Readest Cloud is switched off', () => {
@@ -95,17 +97,18 @@ describe('useCloudSyncStatus (issue #5910)', () => {
     expect(result.current.label).toBe('Never synced');
   });
 
-  it('lists both providers with their own timestamps', () => {
+  it('lists personal providers with their own timestamps and skips legacy Readest Cloud', () => {
     mockUser = { id: 'u1' };
     mockSettings = {
       readestCloud: { enabled: true },
       webdav: { enabled: true, lastSyncedAt: NOW - 120_000 },
+      icloud: { enabled: true, lastSyncedAt: NOW - 180_000 },
     } as never;
     const { result } = renderHook(() => useCloudSyncStatus(NOW - 300_000));
 
     expect(result.current.providers).toEqual([
-      expect.objectContaining({ kind: 'readest', lastSyncedAt: NOW - 300_000 }),
       expect.objectContaining({ kind: 'webdav', lastSyncedAt: NOW - 120_000 }),
+      expect.objectContaining({ kind: 'icloud', lastSyncedAt: NOW - 180_000 }),
     ]);
     // The row shows the freshest; the per-provider breakdown is the dialog's job.
     expect(result.current.lastSyncedAt).toBe(NOW - 120_000);
@@ -132,8 +135,6 @@ describe('useCloudSyncStatus (issue #5910)', () => {
   it('drops a backend that cannot run right now', () => {
     // An expired web Google Drive token is still `enabled` but silently
     // skipped, so it must not lend its stale lastSyncedAt to "Synced X ago".
-    // Selecting Drive also switches Readest Cloud off, so nothing can sync —
-    // and "Sign in to Sync" would be a lie, because signing in would not help.
     // Drive's own settings row carries the Reconnect CTA.
     mockSettings = { googleDrive: { enabled: true, lastSyncedAt: NOW - 1_000 } } as never;
     const { result } = renderHook(() => useCloudSyncStatus(0));
@@ -205,7 +206,7 @@ describe('useCloudSyncStatus Hardcover (book scope)', () => {
     mockSettings = { hardcover: { enabled: true, autoSync: true, accessToken: 'tok' } } as never;
     const { result } = renderHook(() => useCloudSyncStatus(0, 'book-a'));
 
-    expect(result.current.providers.map((p) => p.kind)).toEqual(['readest', 'hardcover']);
+    expect(result.current.providers.map((p) => p.kind)).toEqual(['hardcover']);
     expect(result.current.needsSignIn).toBe(false);
   });
 });
